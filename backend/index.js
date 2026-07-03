@@ -200,16 +200,76 @@ app.get("/allPositions", async (req, res) => {
 });
 
 app.post("/newOrder", async (req, res) => {
-  let newOrder = new OrdersModel({
-    name: req.body.name,
-    qty: req.body.qty,
-    price: req.body.price,
-    mode: req.body.mode,
-  });
+  const { name, qty, price, mode, mobile } = req.body;
 
-  newOrder.save();
+  try {
+    // If mobile is provided, check and deduct funds
+    if (mobile) {
+      const user = await UserModel.findOne({ mobile });
+      if (!user) return res.status(404).json({ error: "User not found" });
 
-  res.send("Order saved!");
+      const totalCost = qty * price;
+
+      if (mode === "BUY") {
+        if (user.funds < totalCost) {
+          return res.status(400).json({ error: "Insufficient funds" });
+        }
+        // Deduct funds
+        user.funds -= totalCost;
+      } else if (mode === "SELL") {
+        // Add funds back on sell
+        user.funds += totalCost;
+      }
+
+      await user.save();
+    }
+
+    let newOrder = new OrdersModel({
+      name,
+      qty,
+      price,
+      mode,
+      mobile,
+    });
+
+    await newOrder.save();
+    
+    // Also add to positions for this mock engine
+    let newPosition = new PositionsModel({
+      product: "CNC",
+      name: name,
+      qty: mode === "BUY" ? qty : -qty,
+      avg: price,
+      price: price,
+      net: "0.00%",
+      day: "0.00%",
+      isLoss: false,
+    });
+    await newPosition.save();
+
+    res.json({ message: "Order placed successfully!" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to place order", details: err.message });
+  }
+});
+
+app.get("/allOrders/:mobile", async (req, res) => {
+  try {
+    const orders = await OrdersModel.find({ mobile: req.params.mobile }).sort({ date: -1 });
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch orders" });
+  }
+});
+
+app.get("/funds/:mobile", async (req, res) => {
+  try {
+    const user = await UserModel.findOne({ mobile: req.params.mobile });
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json({ funds: user.funds });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch funds" });
+  }
 });
 
 // AUTH ROUTES

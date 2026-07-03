@@ -7,6 +7,7 @@ const UserSchema = new Schema({
   address: { type: String, required: true },
   aadhar: { type: String, required: true },
   pan: { type: String, required: true },
+  funds: { type: Number, default: 100000 },
   createdAt: { type: Date, default: Date.now },
 });
 

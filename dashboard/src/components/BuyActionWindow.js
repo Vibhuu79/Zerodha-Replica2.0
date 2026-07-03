@@ -11,15 +11,27 @@ const BuyActionWindow = ({ uid }) => {
   const [stockQuantity, setStockQuantity] = useState(1);
   const [stockPrice, setStockPrice] = useState(0.0);
 
-  const handleBuyClick = () => {
-    axios.post("http://localhost:3002/newOrder", {
-      name: uid,
-      qty: stockQuantity,
-      price: stockPrice,
-      mode: "BUY",
-    });
+  const [error, setError] = useState("");
 
-    GeneralContext.closeBuyWindow();
+  const handleBuyClick = async () => {
+    try {
+      const mobile = localStorage.getItem("dashboard_mobile");
+      const response = await axios.post("http://localhost:3002/newOrder", {
+        name: uid,
+        qty: stockQuantity,
+        price: stockPrice,
+        mode: "BUY",
+        mobile: mobile,
+      });
+      alert(response.data.message);
+      GeneralContext.closeBuyWindow();
+    } catch (err) {
+      if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error);
+      } else {
+        setError("An error occurred");
+      }
+    }
   };
 
   const handleCancelClick = () => {
@@ -55,7 +67,8 @@ const BuyActionWindow = ({ uid }) => {
       </div>
 
       <div className="buttons">
-        <span>Margin required ₹140.65</span>
+        {error && <span style={{color: "red", marginRight: "10px", fontSize: "12px"}}>{error}</span>}
+        <span>Margin required ₹{(stockQuantity * stockPrice).toFixed(2)}</span>
         <div>
           <Link to="" className="btn btn-blue" onClick={(e) => { e.preventDefault(); handleBuyClick(); }}>
             Buy
